@@ -68,7 +68,7 @@ static void peek_deck_state_init(void);
 static void pause_menu_update(void);
 
 // clang-format off
-static StateInfo state_info[] =
+static const StateInfo state_info[] =
 {
     [PAUSE_MENU_STATE_HAND_LEVELS] = STATE_INFO_INIT_UPDATE_FN(
         hand_level_state_init, 
@@ -87,7 +87,7 @@ static StateMachine pause_menu_sm = {
 };
 
 // clang-format off
-static Button tab_buttons[] = {
+static const Button tab_buttons[] = {
     [PAUSE_MENU_STATE_HAND_LEVELS] = {
         HANDS_TAB_OUTLINE_COLOR_PAL_IDX,
         TAB_MAIN_COLOR_PAL_IDX,
