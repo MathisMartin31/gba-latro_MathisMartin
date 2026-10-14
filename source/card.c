@@ -23,7 +23,7 @@ const static u16 CARD_SPRITE_LUT[NUM_SUITS][NUM_RANKS] = {
     {624, 640, 656, 672, 688, 704, 720, 736, 752, 768, 784, 800, 816}
 };
 // Deck sprites lookup table. Index is the deck Id. The value is the tile index.
-const static u16 DECK_SPRITE_LUT[DECK_TYPE_MAX] = {0, 16, 32, 48, 64, 80};
+const static u16 DECK_SPRITE_LUT[DECK_TYPE_MAX] = {0, 16, 32, 48, 64, 80, 96};
 
 static bool s_high_contrast = DEFAULT_HIGH_CONTRAST;
 static bool s_more_readable = DEFAULT_MORE_READABLE;
@@ -143,11 +143,16 @@ void card_object_set_sprite(CardObject* card_object, s16 layer)
     sprite_object_set_sprite((SpriteObject*)card_object, sprite);
 }
 
-void card_object_set_sprite_face_down(CardObject* card_object, enum DeckType deck, s16 layer)
+void card_object_set_sprite_face_down(CardObject* card_object, enum DeckType deck, s16 layer, bool is_deck)
 {
+    // Specifically for this, since there is only 1 Sprite available for the Deck sprite type,
+    // we need to free it before creating the new one
+    if (is_deck)
+        sprite_destroy(&card_object->sprite);
+
     Sprite* sprite = sprite_new(
-        CARD_SPRITE,
-        ATTR0_SQUARE | ATTR0_4BPP | ATTR0_AFF,
+        is_deck ? DECK_SPRITE : CARD_SPRITE,
+        ATTR0_SQUARE | ATTR0_4BPP | (is_deck ? 0 : ATTR0_AFF),
         ATTR1_SIZE_32,
         DECK_PB,
         layer
@@ -160,6 +165,7 @@ void card_object_set_sprite_face_down(CardObject* card_object, enum DeckType dec
         &decks_face_down_gfxTiles[DECK_SPRITE_LUT[deck] * TILE_SIZE],
         TILE_SIZE * CARD_SPRITE_TILES
     );
+
     sprite_object_set_sprite((SpriteObject*)card_object, sprite);
 }
 

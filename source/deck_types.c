@@ -5,6 +5,11 @@
  */
 #include "deck_types.h"
 
+#include "blind_select.h"
+#include "game.h"
+#include "list.h"
+#include "skip_tag.h"
+
 #include <tonc.h>
 
 #define TTE_COLOR_TEXT_FORMAT "#{cx:0x%X000}%s"
@@ -18,281 +23,214 @@ static const char DECK_NAMES[DECK_TYPE_MAX][DECK_NAME_LENGTH] = {
     " Yellow Deck ",
     " Green Deck  ",
     " Black Deck  ",
-    "Painted Deck "
+    "Painted Deck ",
+    "Anaglyph Deck"
 };
 
-static void print_desc_red_deck(BG_POINT pos);
-static void print_desc_blue_deck(BG_POINT pos);
-static void print_desc_yellow_deck(BG_POINT pos);
-static void print_desc_green_deck(BG_POINT pos);
-static void print_desc_black_deck(BG_POINT pos);
-static void print_desc_painted_deck(BG_POINT pos);
+static void print_desc_red_deck(Rect dest_rect);
+static void print_desc_blue_deck(Rect dest_rect);
+static void print_desc_yellow_deck(Rect dest_rect);
+static void print_desc_green_deck(Rect dest_rect);
+static void print_desc_black_deck(Rect dest_rect);
+static void print_desc_painted_deck(Rect dest_rect);
+static void print_desc_anaglyph_deck(Rect dest_rect);
 
-typedef void (*PrintDescCallback)(BG_POINT);
+typedef void (*PrintDescCallback)(Rect);
+// clang-format off
 static const PrintDescCallback deck_description_functions[DECK_TYPE_MAX] = {
-    print_desc_red_deck,
-    print_desc_blue_deck,
-    print_desc_yellow_deck,
-    print_desc_green_deck,
-    print_desc_black_deck,
-    print_desc_painted_deck
+    [DECK_TYPE_RED]     = print_desc_red_deck,
+    [DECK_TYPE_BLUE]    = print_desc_blue_deck,
+    [DECK_TYPE_YELLOW]  = print_desc_yellow_deck,
+    [DECK_TYPE_GREEN]   = print_desc_green_deck,
+    [DECK_TYPE_BLACK]   = print_desc_black_deck,
+    [DECK_TYPE_PAINTED] = print_desc_painted_deck,
+    [DECK_TYPE_ANAGLYPH] = print_desc_anaglyph_deck
 };
+// clang-format on
 
-void print_deck_name(enum DeckType deck, BG_POINT pos)
+static void red_deck_effect(enum DeckEvent event);
+static void blue_deck_effect(enum DeckEvent event);
+static void yellow_deck_effect(enum DeckEvent event);
+static void black_deck_effect(enum DeckEvent event);
+static void painted_deck_effect(enum DeckEvent event);
+static void anaglyph_deck_effect(enum DeckEvent event);
+
+typedef void (*DeckEffectCallback)(enum DeckEvent);
+// clang-format off
+static const DeckEffectCallback deck_effect_functions[DECK_TYPE_MAX] = {
+    [DECK_TYPE_RED]      = red_deck_effect,
+    [DECK_TYPE_BLUE]     = blue_deck_effect,
+    [DECK_TYPE_YELLOW]   = yellow_deck_effect,
+    [DECK_TYPE_GREEN]    = NULL, // Green Deck is special
+    [DECK_TYPE_BLACK]    = black_deck_effect,
+    [DECK_TYPE_PAINTED]  = painted_deck_effect,
+    [DECK_TYPE_ANAGLYPH] = anaglyph_deck_effect
+};
+// clang-format on
+
+void deck_print_name(enum DeckType deck, BG_POINT pos)
 {
     tte_printf("#{P:%d,%d; cx:0x%X000}%s", pos.x, pos.y, TTE_WHITE_PB, DECK_NAMES[deck]);
 }
 
-void print_deck_description(enum DeckType deck, BG_POINT pos)
+void deck_print_description(enum DeckType deck, Rect dest_rect)
 {
     if (deck_description_functions[deck] == NULL)
         return;
-
-    deck_description_functions[deck](pos);
+    deck_description_functions[deck](dest_rect);
 }
 
-/**
- * @brief Print an empty string of 13 characters long at given coordinates.
- *         Reduces boilerplate in deck descriptions functions.
- *
- * @param pos_x
- * @param pos_y
- */
-static inline void print_empty_desc_line(int pos_x, int pos_y)
+void deck_apply_effect_for_event(enum DeckType deck, enum DeckEvent event)
 {
-    tte_printf("#{P:%d,%d}             ", pos_x, pos_y);
+    if (deck_effect_functions[deck] == NULL)
+        return;
+    deck_effect_functions[deck](event);
 }
 
-/**
- * @brief Print the decription of the Red Deck
- * ```
- * "             "
- * " +1 discard  "
- * " every Round "
- * "             "
- * "             "
- * ```
- * @param pos position of the rectagle to print the description to
- */
-static void print_desc_red_deck(BG_POINT pos)
+// Print Deck functions
+
+static void print_desc_red_deck(Rect dest_rect)
 {
-    print_empty_desc_line(pos.x, pos.y);
-    tte_printf(
-        "#{P:%d,%d}" TTE_COLOR_TEXT_FORMAT TTE_COLOR_TEXT_FORMAT,
-        pos.x,
-        pos.y + TILE_SIZE,
-        TTE_RED_PB,
-        " +1 ",
-        TTE_BLACK_PB,
-        "discard  "
-    );
-    tte_printf(
-        "#{P:%d,%d}" TTE_COLOR_TEXT_FORMAT,
-        pos.x,
-        pos.y + 2 * TILE_SIZE,
-        TTE_BLACK_PB,
-        " every Round "
-    );
-    print_empty_desc_line(pos.x, pos.y + 3 * TILE_SIZE);
-    print_empty_desc_line(pos.x, pos.y + 4 * TILE_SIZE);
+    static const char desc[] = "\n" TTE_RED_TAG "+1 " TTE_BLACK_TAG "discard every Round";
+    tte_printf_justified_in_rect(desc, dest_rect, JUSTIFY_CENTER, SCREEN_LEFT, true);
 }
 
-/**
- * @brief Print the decription of the Blue Deck
- * ```
- * "             "
- * "   +1 hand   "
- * " every Round "
- * "             "
- * "             "
- * ```
- * @param pos position of the rectagle to print the description to
- */
-static void print_desc_blue_deck(BG_POINT pos)
+static void print_desc_blue_deck(Rect dest_rect)
 {
-    print_empty_desc_line(pos.x, pos.y);
-    tte_printf(
-        "#{P:%d,%d}" TTE_COLOR_TEXT_FORMAT TTE_COLOR_TEXT_FORMAT,
-        pos.x,
-        pos.y + TILE_SIZE,
-        TTE_BLUE_PB,
-        "   +1 ",
-        TTE_BLACK_PB,
-        "hand   "
-    );
-    tte_printf(
-        "#{P:%d,%d}" TTE_COLOR_TEXT_FORMAT,
-        pos.x,
-        pos.y + 2 * TILE_SIZE,
-        TTE_BLACK_PB,
-        " every Round "
-    );
-    print_empty_desc_line(pos.x, pos.y + 3 * TILE_SIZE);
-    print_empty_desc_line(pos.x, pos.y + 4 * TILE_SIZE);
+    static const char desc[] = "\n" TTE_BLUE_TAG "+1 " TTE_BLACK_TAG "hand every Round";
+    (void)tte_printf_justified_in_rect(desc, dest_rect, JUSTIFY_CENTER, SCREEN_LEFT, true);
 }
 
-/**
- * @brief Print the decription of the Yellow Deck
- * ```
- * "             "
- * " Start with  "
- * "an extra $10 "
- * "             "
- * "             "
- * ```
- * @param pos position of the rectagle to print the description to
- */
-static void print_desc_yellow_deck(BG_POINT pos)
+static void print_desc_yellow_deck(Rect dest_rect)
 {
-    print_empty_desc_line(pos.x, pos.y);
-    tte_printf(
-        "#{P:%d,%d}" TTE_COLOR_TEXT_FORMAT,
-        pos.x,
-        pos.y + TILE_SIZE,
-        TTE_BLACK_PB,
-        " Start with  "
-    );
-    tte_printf(
-        "#{P:%d,%d}" TTE_COLOR_TEXT_FORMAT TTE_COLOR_TEXT_FORMAT,
-        pos.x,
-        pos.y + 2 * TILE_SIZE,
-        TTE_BLACK_PB,
-        "an extra",
-        TTE_YELLOW_PB,
-        " $10 "
-    );
-    print_empty_desc_line(pos.x, pos.y + 3 * TILE_SIZE);
-    print_empty_desc_line(pos.x, pos.y + 4 * TILE_SIZE);
+    static const char desc[] = "\n" TTE_BLACK_TAG "Start with an extra " TTE_YELLOW_TAG "$10";
+    (void)tte_printf_justified_in_rect(desc, dest_rect, JUSTIFY_CENTER, SCREEN_LEFT, true);
 }
 
-/**
- * @brief Print the decription of the Green Deck
- * ```
- * "End of Round:"
- * "             "
- * "-$2 per Hand "
- * "-$2 per Disc."
- * "-No Interest "
- * ```
- * @param pos position of the rectagle to print the description to
- */
-static void print_desc_green_deck(BG_POINT pos)
+static void print_desc_green_deck(Rect dest_rect)
 {
-    tte_printf("#{P:%d,%d; cx:0x%X000}%s", pos.x, pos.y, TTE_BLACK_PB, "End of Round:");
-    print_empty_desc_line(pos.x, pos.y + TILE_SIZE);
-    tte_printf(
-        "#{P:%d,%d}" TTE_COLOR_TEXT_FORMAT TTE_COLOR_TEXT_FORMAT TTE_COLOR_TEXT_FORMAT
-            TTE_COLOR_TEXT_FORMAT,
-        pos.x,
-        pos.y + 2 * TILE_SIZE,
-        TTE_BLACK_PB,
-        "-",
-        TTE_YELLOW_PB,
-        "$2 ",
-        TTE_BLACK_PB,
-        "per ",
-        TTE_RED_PB,
-        "Hand "
-    );
-    tte_printf(
-        "#{P:%d,%d}" TTE_COLOR_TEXT_FORMAT TTE_COLOR_TEXT_FORMAT TTE_COLOR_TEXT_FORMAT
-            TTE_COLOR_TEXT_FORMAT,
-        pos.x,
-        pos.y + 3 * TILE_SIZE,
-        TTE_BLACK_PB,
-        "-",
-        TTE_YELLOW_PB,
-        "$1 ",
-        TTE_BLACK_PB,
-        "per ",
-        TTE_BLUE_PB,
-        "Disc."
-    );
-    tte_printf(
-        "#{P:%d,%d}" TTE_COLOR_TEXT_FORMAT TTE_COLOR_TEXT_FORMAT,
-        pos.x,
-        pos.y + 4 * TILE_SIZE,
-        TTE_BLACK_PB,
-        "-No ",
-        TTE_YELLOW_PB,
-        "Interest "
-    );
+    static const char desc[] =
+        TTE_BLACK_TAG "End of Round:\n\n-" TTE_YELLOW_TAG "$2 " TTE_BLACK_TAG "per " TTE_BLUE_TAG
+                      "Hand" TTE_BLACK_TAG "\n-" TTE_YELLOW_TAG "$2 " TTE_BLACK_TAG
+                      "per " TTE_RED_TAG "Disc." TTE_BLACK_TAG "\n-No " TTE_YELLOW_TAG "Interest";
+    (void)tte_printf_justified_in_rect(desc, dest_rect, JUSTIFY_LEFT, SCREEN_LEFT, true);
 }
 
-/**
- * @brief Print the decription of the Black Deck
- * ```
- * "+1 Joker slot"
- * "             "
- * "   -1 hand   "
- * " every Round "
- * "             "
- * ```
- * @param pos position of the rectagle to print the description to
- */
-static void print_desc_black_deck(BG_POINT pos)
+static void print_desc_black_deck(Rect dest_rect)
 {
-    tte_printf(
-        "#{P:%d,%d}" TTE_COLOR_TEXT_FORMAT TTE_COLOR_TEXT_FORMAT,
-        pos.x,
-        pos.y,
-        TTE_YELLOW_PB,
-        "+1 ",
-        TTE_BLACK_PB,
-        "Joker slot"
-    );
-    print_empty_desc_line(pos.x, pos.y + TILE_SIZE);
-    tte_printf(
-        "#{P:%d,%d}" TTE_COLOR_TEXT_FORMAT TTE_COLOR_TEXT_FORMAT,
-        pos.x,
-        pos.y + 2 * TILE_SIZE,
-        TTE_BLUE_PB,
-        "   -1 ",
-        TTE_BLACK_PB,
-        "hand   "
-    );
-    tte_printf(
-        "#{P:%d,%d}" TTE_COLOR_TEXT_FORMAT,
-        pos.x,
-        pos.y + 3 * TILE_SIZE,
-        TTE_BLACK_PB,
-        " every Round "
-    );
-    print_empty_desc_line(pos.x, pos.y + 4 * TILE_SIZE);
+    static const char desc[] = TTE_YELLOW_TAG "\n+1 " TTE_BLACK_TAG "Joker slot\n" TTE_BLUE_TAG
+                                              "-1 " TTE_BLACK_TAG "hand every Round";
+    (void)tte_printf_justified_in_rect(desc, dest_rect, JUSTIFY_CENTER, SCREEN_LEFT, true);
 }
 
-/**
- * @brief Print the decription of the Painted Deck
- * ```
- * "             "
- * "+2 Hand size "
- * "-1 Joker slot"
- * "             "
- * "             "
- * ```
- * @param pos position of the rectagle to print the description to
- */
-static void print_desc_painted_deck(BG_POINT pos)
+static void print_desc_painted_deck(Rect dest_rect)
 {
-    print_empty_desc_line(pos.x, pos.y);
-    tte_printf(
-        "#{P:%d,%d}" TTE_COLOR_TEXT_FORMAT TTE_COLOR_TEXT_FORMAT,
-        pos.x,
-        pos.y + TILE_SIZE,
-        TTE_YELLOW_PB,
-        "+2 ",
-        TTE_BLACK_PB,
-        "Hand size "
-    );
-    tte_printf(
-        "#{P:%d,%d}" TTE_COLOR_TEXT_FORMAT TTE_COLOR_TEXT_FORMAT,
-        pos.x,
-        pos.y + 2 * TILE_SIZE,
-        TTE_RED_PB,
-        "-1 ",
-        TTE_BLACK_PB,
-        "Joker slot"
-    );
-    print_empty_desc_line(pos.x, pos.y + 3 * TILE_SIZE);
-    print_empty_desc_line(pos.x, pos.y + 4 * TILE_SIZE);
+    static const char desc[] = TTE_YELLOW_TAG "\n+2 " TTE_BLACK_TAG "Hand size\n" TTE_RED_TAG
+                                              "-1 " TTE_BLACK_TAG "Joker slot";
+    (void)tte_printf_justified_in_rect(desc, dest_rect, JUSTIFY_CENTER, SCREEN_LEFT, true);
+}
+
+static void print_desc_anaglyph_deck(Rect dest_rect)
+{
+    static const char desc[] =
+        TTE_BLACK_TAG "After defeating a " TTE_YELLOW_TAG "Boss Blind" TTE_BLACK_TAG
+                      ", gain a\n" TTE_YELLOW_TAG "Double Tag";
+    (void)tte_printf_justified_in_rect(desc, dest_rect, JUSTIFY_CENTER, SCREEN_LEFT, true);
+}
+
+// Deck Effect functions
+
+static void red_deck_effect(enum DeckEvent event)
+{
+    switch (event)
+    {
+        case DECK_EVENT_ON_GAME_START:
+        case DECK_EVENT_ON_ROUND_END:
+            g_game_vars.discards = BASE_DISCARDS + 1;
+            break;
+
+        default:
+            break;
+    }
+}
+
+static void blue_deck_effect(enum DeckEvent event)
+{
+    switch (event)
+    {
+        case DECK_EVENT_ON_GAME_START:
+        case DECK_EVENT_ON_ROUND_END:
+            g_game_vars.hands = BASE_HANDS + 1;
+            break;
+
+        default:
+            break;
+    }
+}
+
+static void yellow_deck_effect(enum DeckEvent event)
+{
+    switch (event)
+    {
+        case DECK_EVENT_ON_GAME_START:
+            g_game_vars.money = STARTING_MONEY + 10;
+            break;
+
+        default:
+            break;
+    }
+}
+
+static void black_deck_effect(enum DeckEvent event)
+{
+    switch (event)
+    {
+        case DECK_EVENT_ON_GAME_START:
+            g_game_vars.nb_held_jokers = BASE_JOKERS_HELD_SIZE + 1;
+            g_game_vars.hands = BASE_HANDS - 1;
+            break;
+
+        case DECK_EVENT_ON_ROUND_END:
+            g_game_vars.hands = BASE_HANDS - 1;
+            break;
+
+        default:
+            break;
+    }
+}
+
+static void painted_deck_effect(enum DeckEvent event)
+{
+    switch (event)
+    {
+        case DECK_EVENT_ON_GAME_START:
+            g_game_vars.nb_held_jokers = BASE_JOKERS_HELD_SIZE - 1;
+            g_game_vars.hand_size = DEFAULT_HAND_SIZE + 2;
+            break;
+
+        case DECK_EVENT_ON_ROUND_END:
+            g_game_vars.hand_size = DEFAULT_HAND_SIZE + 2;
+            break;
+
+        default:
+            break;
+    }
+}
+
+static void anaglyph_deck_effect(enum DeckEvent event)
+{
+    switch (event)
+    {
+        case DECK_EVENT_ON_ROUND_END:
+            // Do nothing if can't get any more Tags
+            if (list_get_len(get_owned_skip_tags()) >= MAX_SKIP_TAGS - NB_SKIPPABLE_BLINDS)
+                return;
+
+            SkipTag* double_tag = skip_tag_new(SKIP_TAG_TYPE_DOUBLE);
+            add_skip_tag(&double_tag);
+            break;
+
+        default:
+            break;
+    }
 }

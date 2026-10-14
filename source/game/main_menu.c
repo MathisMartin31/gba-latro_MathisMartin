@@ -77,9 +77,6 @@ static SelectionGrid main_menu_selection_grid = {
 };
 // clang-format on
 
-// Main menu sprite - the ace of spades
-static CardObject* s_main_menu_ace = NULL;
-
 // Keep track of last highlighted button
 static enum MainButtons s_last_highlighted_button = PLAY_BTN_IDX;
 
@@ -118,35 +115,41 @@ void main_menu_on_init(void)
 
 static inline void create_main_menu_ace(void)
 {
-    Card* main_menu_ace_card = card_new(SPADES, ACE); // By Motorhead
-    GBAL_RETURN_IF_NULL(main_menu_ace_card, RET_NONE);
+    static Card* main_menu_ace_card;
 
-    s_main_menu_ace = card_object_new(main_menu_ace_card);
-    if (s_main_menu_ace == NULL)
+    // CardObject is persistent, do nothing but show it if it's already allocated
+    if (g_game_vars.deck_sprite == NULL)
     {
-        MGBA_FUNC_ERROR("Failed to allocate main menu ace CardObject");
-        card_destroy(&main_menu_ace_card);
-        return;
+        main_menu_ace_card = card_new(SPADES, ACE); // By Motorhead
+        GBAL_RETURN_IF_NULL(main_menu_ace_card, RET_NONE);
+
+        g_game_vars.deck_sprite = card_object_new(main_menu_ace_card);
+        if (g_game_vars.deck_sprite == NULL)
+        {
+            MGBA_FUNC_ERROR("Failed to allocate main menu ace CardObject");
+            card_destroy(&main_menu_ace_card);
+            return;
+        }
     }
 
-    card_object_set_sprite(s_main_menu_ace, 0);
-    if (s_main_menu_ace->sprite == NULL)
+    card_object_set_sprite(g_game_vars.deck_sprite, 0);
+    if (g_game_vars.deck_sprite->sprite == NULL)
     {
         MGBA_FUNC_ERROR("Failed to set sprite for main menu ace");
         card_destroy(&main_menu_ace_card);
-        card_object_destroy(&s_main_menu_ace);
+        card_object_destroy(&g_game_vars.deck_sprite);
         return;
     }
 
-    s_main_menu_ace->sprite->obj->attr0 |= ATTR0_AFF_DBL;
-    s_main_menu_ace->tscale = float2fx(0.8f);
-    sprite_object_position((SpriteObject*)s_main_menu_ace, MAIN_MENU_ACE_T_X, MAIN_MENU_ACE_T_Y);
+    g_game_vars.deck_sprite->sprite->obj->attr0 |= ATTR0_AFF_DBL;
+    g_game_vars.deck_sprite->tscale = float2fx(0.8f);
+    sprite_object_position((SpriteObject*)g_game_vars.deck_sprite, MAIN_MENU_ACE_T_X, MAIN_MENU_ACE_T_Y);
 }
 
 void main_menu_on_update(void)
 {
     // Not checking for NULL for performance because this is called every frame, but be warned.
-    s_main_menu_ace->trotation = lu_sin((g_game_vars.timer << 8) / 2) / 3;
+    g_game_vars.deck_sprite->trotation = lu_sin((g_game_vars.timer << 8) / 2) / 3;
 
     selection_grid_process_input(&main_menu_selection_grid);
 }
@@ -155,11 +158,7 @@ void main_menu_on_exit(void)
 {
     // Save selected button
     s_last_highlighted_button = main_menu_selection_grid.selection.x;
-
-    // Normally I would just cache these and hide/unhide but I didn't feel like dealing with
-    // defining a layer for it
-    card_destroy(&s_main_menu_ace->card);
-    card_object_destroy(&s_main_menu_ace);
+    sprite_object_hide((SpriteObject*)g_game_vars.deck_sprite);
 }
 
 // Implement SelectionGrid handler functions

@@ -24,9 +24,9 @@
 #define DEFAULT_MUSIC_VOLUME VOLUME_OPTION_MAX
 #define DEFAULT_SOUND_VOLUME VOLUME_OPTION_MAX
 
-#define MAX_HANDS    4
-#define MAX_DISCARDS 4
-
+#define BASE_HANDS        4
+#define BASE_DISCARDS     3
+#define STARTING_MONEY    4
 #define DEFAULT_HAND_SIZE 8
 
 /**
@@ -64,7 +64,9 @@ typedef struct
     s32 ante;
     s32 round;
     s32 deck;
+    s32 nb_held_jokers;
     u32 nb_played_hands[HAND_TYPE_MAX];
+    CardObject* deck_sprite;
 
     // Hidden variables
 

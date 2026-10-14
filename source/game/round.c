@@ -1239,7 +1239,7 @@ static inline void start_undiscarded_card_animation(CardObject** undiscarded_car
     }
 
     // Set the sprite for the discarded card object. Reuse Id 0 to save a sprite
-    card_object_set_sprite_face_down(*undiscarded_card_object, g_game_vars.deck, 0);
+    card_object_set_sprite_face_down(*undiscarded_card_object, g_game_vars.deck, 0, false);
     if ((*undiscarded_card_object)->sprite == NULL)
     {
         MGBA_FUNC_ERROR("Failed to set sprite for undiscarded card");

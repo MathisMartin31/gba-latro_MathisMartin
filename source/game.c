@@ -32,7 +32,6 @@
 
 #define STARTING_ROUND 0
 #define STARTING_ANTE  1
-#define STARTING_MONEY 4
 #define STARTING_SCORE 0
 
 #define EXPIRE_ANIMATION_FRAME_COUNT 3
@@ -176,8 +175,8 @@ void game_init()
     g_game_vars.score = STARTING_SCORE;
     g_game_vars.chips = 0;
     g_game_vars.mult = 0;
-    g_game_vars.hands = MAX_HANDS;
-    g_game_vars.discards = MAX_DISCARDS;
+    g_game_vars.hands = BASE_HANDS;
+    g_game_vars.discards = BASE_DISCARDS;
     g_game_vars.money = STARTING_MONEY;
     g_game_vars.hand_size = DEFAULT_HAND_SIZE;
     g_game_vars.ante = STARTING_ANTE;
@@ -653,10 +652,18 @@ void game_start(void)
     affine_background_change_background(AFFINE_BG_GAME);
     tte_colors_setup();
 
-    g_game_vars.hands = MAX_HANDS;
-    g_game_vars.discards = MAX_DISCARDS;
+    g_game_vars.hands = BASE_HANDS;
+    g_game_vars.discards = BASE_DISCARDS;
+
+    deck_apply_effect_for_event(g_game_vars.deck, DECK_EVENT_ON_GAME_START);
 
     deck_fill_cards_default();
+
+    sprite_object_position(
+        (SpriteObject*)g_game_vars.deck_sprite,
+        DECK_SPRITE_POS.x,
+        DECK_SPRITE_POS.y
+    );
 
     display_deck_size_max();
 
