@@ -694,10 +694,8 @@ static void blind_tokens_init()
 
 static void blind_skip_tags_init(void)
 {
-    if (g_game_vars.current_blind == BLIND_TYPE_SMALL)
-    {
-        skip_tag_destroy(&blind_skip_tags[0]);
-        skip_tag_destroy(&blind_skip_tags[1]);
+    if (g_game_vars.current_blind != BLIND_TYPE_SMALL)
+        return;
 
     skip_tag_init_for_blind(BLIND_TYPE_SMALL);
     skip_tag_init_for_blind(BLIND_TYPE_BIG);
